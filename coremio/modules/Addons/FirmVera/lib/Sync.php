@@ -524,7 +524,9 @@ class FirmveraWisecpSync
      * Pick up changes WISECP raised no hook for: new invoices, payments and refunds on
      * invoices already in FirmVera, cancelled invoices, new clients, and new tickets
      * and orders. Only looks at records from the start date or already sent, so it
-     * never starts an unwanted backfill.
+     * never starts an unwanted backfill. Records already in the
+     * queue are left alone: one that FirmVera rejected stays failed until it changes in WISECP or
+     * staff click Retry.
      */
     public function scan()
     {
@@ -538,7 +540,8 @@ class FirmveraWisecpSync
                 $rows = $this->all(
                     "SELECT i.id FROM invoices i
                      LEFT JOIN firmvera_map m ON m.entity = 'invoice' AND m.local_key = i.id
-                     WHERE i.status IN ('unpaid','paid','refund','waiting') AND i.id > ? AND m.id IS NULL
+                     LEFT JOIN firmvera_queue q ON q.entity = 'invoice' AND q.local_key = i.id
+                     WHERE i.status IN ('unpaid','paid','refund','waiting') AND i.id > ? AND m.id IS NULL AND q.id IS NULL
                      LIMIT 500",
                     [$this->startInvoiceId()]
                 );
@@ -550,7 +553,8 @@ class FirmveraWisecpSync
                 $rows = $this->all(
                     "SELECT i.id FROM invoices i
                      INNER JOIN firmvera_map m ON m.entity = 'invoice' AND m.local_key = i.id
-                     WHERE i.status = 'cancelled' AND m.remote_state = 'issued'"
+                     LEFT JOIN firmvera_queue q ON q.entity = 'invoice' AND q.local_key = i.id
+                     WHERE i.status = 'cancelled' AND m.remote_state = 'issued' AND q.id IS NULL"
                 );
                 foreach ($rows as $r) {
                     $this->add('invoice', $r->id);
@@ -563,7 +567,8 @@ class FirmveraWisecpSync
                     "SELECT p.id, p.amount_in, p.amount_out FROM invoices_payments p
                      INNER JOIN firmvera_map inv ON inv.entity = 'invoice' AND inv.local_key = p.owner_id AND inv.remote_state = 'issued'
                      LEFT JOIN firmvera_map pm ON pm.entity IN ('payment','refund') AND pm.local_key = p.id
-                     WHERE pm.id IS NULL
+                     LEFT JOIN firmvera_queue q ON q.entity IN ('payment','refund') AND q.local_key = p.id
+                     WHERE pm.id IS NULL AND q.id IS NULL
                      LIMIT 500"
                 );
                 foreach ($rows as $r) {
@@ -580,7 +585,9 @@ class FirmveraWisecpSync
                      INNER JOIN firmvera_map m ON m.entity = 'invoice' AND m.local_key = i.id AND m.remote_state = 'issued'
                      LEFT JOIN firmvera_map pm ON pm.entity = 'payment' AND pm.local_key = CONCAT('inv', i.id)
                      LEFT JOIN firmvera_map rm ON rm.entity = 'refund' AND rm.local_key = CONCAT('inv', i.id)
-                     WHERE (i.status = 'paid' AND pm.id IS NULL) OR (i.status = 'refund' AND rm.id IS NULL)
+                     LEFT JOIN firmvera_queue pq ON pq.entity = 'payment' AND pq.local_key = CONCAT('inv', i.id)
+                     LEFT JOIN firmvera_queue rq ON rq.entity = 'refund' AND rq.local_key = CONCAT('inv', i.id)
+                     WHERE (i.status = 'paid' AND pm.id IS NULL AND pq.id IS NULL) OR (i.status = 'refund' AND rm.id IS NULL AND rq.id IS NULL)
                      LIMIT 500"
                 );
                 foreach ($rows as $r) {

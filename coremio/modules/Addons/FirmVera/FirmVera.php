@@ -22,7 +22,7 @@ require_once __DIR__ . DS . 'lib' . DS . 'Sync.php';
 
 class FirmVera extends AddonModule
 {
-    public string $version = '1.0.0';
+    public string $version = '1.0.1';
 
     const CSRF_FORM = 'firmvera';
 

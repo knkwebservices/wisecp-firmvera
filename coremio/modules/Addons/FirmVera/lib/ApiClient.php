@@ -9,7 +9,7 @@ defined('CORE_FOLDER') or exit('You can not get in here!');
  */
 class FirmveraWisecpApiClient
 {
-    const USER_AGENT = 'FirmVera-WISECP/1.0.0';
+    const USER_AGENT = 'FirmVera-WISECP/1.0.1';
 
     private $host;
     private $key;

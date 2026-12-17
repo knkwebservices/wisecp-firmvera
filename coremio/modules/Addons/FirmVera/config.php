@@ -8,7 +8,7 @@ return [
     'created_at'         => 1796428800,
     'meta'               => [
         'name'         => 'FirmVera',
-        'version'      => '1.0.0',
+        'version'      => '1.0.1',
         'author'       => 'K & K Web Services',
         'opening-type' => 'normal',
         'logo'         => 'logo.png',
